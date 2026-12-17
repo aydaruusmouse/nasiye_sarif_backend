@@ -35,7 +35,8 @@ unset($__errorArgs, $__bag); ?>
                 </div>
                 <div class="field">
                     <label for="edit_exchange_number">Exchange number</label>
-                    <input id="edit_exchange_number" type="text" name="exchange_number" data-edit-field="exchange_number" value="<?php echo e(old('exchange_number')); ?>" required minlength="2" maxlength="64" autocomplete="off">
+                    <input id="edit_exchange_number" type="text" name="exchange_number" data-edit-field="exchange_number" value="<?php echo e(old('exchange_number')); ?>" required inputmode="numeric" pattern="[0-9]{3,20}" minlength="3" maxlength="20" title="Digits only: the number dialed in *277*" autocomplete="off">
+                    <p class="hint">Digits only. Phones use the new number within a few minutes.</p>
                     <?php $__errorArgs = ['exchange_number'];
 $__bag = $errors->getBag($__errorArgs[1] ?? 'default');
 if ($__bag->has($__errorArgs[0])) :

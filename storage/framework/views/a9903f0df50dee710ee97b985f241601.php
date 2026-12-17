@@ -33,7 +33,8 @@ unset($__errorArgs, $__bag); ?>
                 </div>
                 <div class="field">
                     <label for="exchange_number">Exchange number</label>
-                    <input id="exchange_number" type="text" name="exchange_number" value="<?php echo e(old('exchange_number')); ?>" required minlength="2" maxlength="64" autocomplete="off" placeholder="e.g. EX-1024">
+                    <input id="exchange_number" type="text" name="exchange_number" value="<?php echo e(old('exchange_number')); ?>" required inputmode="numeric" pattern="[0-9]{3,20}" minlength="3" maxlength="20" title="Digits only: the number dialed in *277*" autocomplete="off" placeholder="e.g. 355144">
+                    <p class="hint">Digits only. The app dials it as the exchanger: *277*<em>this number</em>*amount#</p>
                     <?php $__errorArgs = ['exchange_number'];
 $__bag = $errors->getBag($__errorArgs[1] ?? 'default');
 if ($__bag->has($__errorArgs[0])) :

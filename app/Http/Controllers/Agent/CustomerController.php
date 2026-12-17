@@ -35,7 +35,7 @@ class CustomerController extends Controller
         $data = $request->validate([
             'phone' => ['required', 'string', 'max:32'],
             'username' => ['required', 'string', 'min:3', 'max:64', 'unique:app_accounts,username'],
-            'exchange_number' => ['required', 'string', 'min:2', 'max:64', 'unique:app_accounts,exchange_number'],
+            'exchange_number' => ['required', 'string', 'regex:/^\d{3,20}$/', 'unique:app_accounts,exchange_number'],
             'password' => ['required', 'string', 'min:6', 'max:255'],
             'label' => ['nullable', 'string', 'max:255'],
             'max_activations' => ['required', 'integer', 'min:1', 'max:99'],

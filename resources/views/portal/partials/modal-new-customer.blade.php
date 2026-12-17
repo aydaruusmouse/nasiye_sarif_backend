@@ -26,7 +26,8 @@
                 </div>
                 <div class="field">
                     <label for="exchange_number">Exchange number</label>
-                    <input id="exchange_number" type="text" name="exchange_number" value="{{ old('exchange_number') }}" required minlength="2" maxlength="64" autocomplete="off" placeholder="e.g. EX-1024">
+                    <input id="exchange_number" type="text" name="exchange_number" value="{{ old('exchange_number') }}" required inputmode="numeric" pattern="[0-9]{3,20}" minlength="3" maxlength="20" title="Digits only: the number dialed in *277*" autocomplete="off" placeholder="e.g. 355144">
+                    <p class="hint">Digits only. The app dials it as the exchanger: *277*<em>this number</em>*amount#</p>
                     @error('exchange_number')
                         <p class="error">{{ $message }}</p>
                     @enderror
