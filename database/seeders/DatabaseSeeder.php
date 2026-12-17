@@ -9,12 +9,13 @@ class DatabaseSeeder extends Seeder
 {
     use WithoutModelEvents;
 
-    /**
-     * Seed the application's database.
-     */
     public function run(): void
     {
-        $this->call(PortalAdminSeeder::class);
-        $this->call(LicenseSeeder::class);
+        $this->call(NasiyeSarifSeeder::class);
+
+        // Demo account with a published password and a never-ending license: local machines only.
+        if (! app()->environment('production')) {
+            $this->call(LicenseSeeder::class);
+        }
     }
 }
