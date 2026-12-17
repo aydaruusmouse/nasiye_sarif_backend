@@ -139,6 +139,10 @@ class DeviceStatusController extends Controller
             'ok' => true,
             'events' => count($rows),
             'flows_version' => UssdFlow::catalogVersion(),
+            // Nasiye Sarif dials *277* to this number: a change on the portal reaches the phone here.
+            'account' => [
+                'exchange_number' => $license->appAccount?->exchange_number,
+            ],
             'license' => [
                 'status' => $license->isRevoked() ? 'revoked' : ($license->isExpired() ? 'expired' : 'ok'),
                 'expires_at' => $license->expires_at?->getTimestamp() ?? 0,

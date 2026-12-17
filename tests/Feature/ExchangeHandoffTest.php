@@ -218,4 +218,28 @@ class ExchangeHandoffTest extends TestCase
         $this->withToken($helper)->postJson('/api/v1/exchange/jobs/claim', ['device_id' => 'helper'])
             ->assertOk()->assertJsonPath('job.slsh', '23000')->assertJsonPath('job.exchanger', '');
     }
+
+    public function test_empty_exchanger_uses_the_accounts_exchange_number(): void
+    {
+        $this->account->forceFill(['exchange_number' => '63 355 144'])->save();
+        $main = $this->device('main');
+        $helper = $this->device('helper');
+
+        $this->withToken($main)->postJson('/api/v1/exchange/jobs', [
+            'device_id' => 'main', 'client_id' => 'c-10', 'usd' => '1', 'slsh' => '11500', 'rate' => '11500',
+        ])->assertOk();
+
+        $this->withToken($helper)->postJson('/api/v1/exchange/jobs/claim', ['device_id' => 'helper'])
+            ->assertOk()->assertJsonPath('job.exchanger', '63355144');
+    }
+
+    public function test_heartbeat_tells_the_phone_its_exchange_number(): void
+    {
+        $this->account->forceFill(['exchange_number' => '355144'])->save();
+        $main = $this->device('main');
+
+        $this->withToken($main)->postJson('/api/v1/device/heartbeat', [
+            'device_id' => 'main', 'monitor_running' => true,
+        ])->assertOk()->assertJsonPath('account.exchange_number', '355144');
+    }
 }

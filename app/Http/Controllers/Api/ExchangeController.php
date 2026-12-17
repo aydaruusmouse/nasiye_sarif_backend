@@ -4,6 +4,7 @@ namespace App\Http\Controllers\Api;
 
 use App\Http\Controllers\Api\Concerns\DecodesLicenseBearer;
 use App\Http\Controllers\Controller;
+use App\Models\AppAccount;
 use App\Models\ExchangeAttempt;
 use App\Models\ExchangeJob;
 use App\Models\License;
@@ -47,7 +48,9 @@ class ExchangeController extends Controller
                 'usd' => $data['usd'],
                 'slsh' => $data['slsh'],
                 'rate' => $data['rate'],
-                'exchanger' => $data['exchanger'] ?? '',
+                // The account's exchange number (from registration) when the phone sent none.
+                'exchanger' => $data['exchanger']
+                    ?? preg_replace('/\D/', '', (string) AppAccount::query()->whereKey($auth)->value('exchange_number')),
                 'tixraac' => $data['tixraac'] ?? null,
                 'status' => 'pending',
             ],
