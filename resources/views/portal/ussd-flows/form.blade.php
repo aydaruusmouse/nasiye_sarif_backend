@@ -90,6 +90,11 @@
             </div>
         </div>
         <div class="field">
+            <label for="limit_words">Daily limit words (optional)</label>
+            <textarea id="limit_words" name="limit_words" rows="2" placeholder="words Telesom shows when the SIM reached today's limit">{{ old('limit_words', $flow->limit_words) }}</textarea>
+            <p class="hint">Seen on the reply → the phone stops using that SIM for the rest of the day and hands deposits to a helper. Copy them from Exchange → attempts.</p>
+        </div>
+        <div class="field">
             <label for="failure_words">Failure screen words (optional)</label>
             <textarea id="failure_words" name="failure_words" rows="2" placeholder="lama helin">{{ old('failure_words', $flow->failure_words) }}</textarea>
             <p class="hint">Telesom’s reply when the payment is refused (e.g. wrong merchant). Nothing was sent; the app retries later.</p>

@@ -39,6 +39,12 @@ class DeviceStatus extends Model
         'last_error_at',
         'last_seen_at',
         'last_ip',
+        'exchange_role',
+        'chances_limit',
+        'chances_left',
+        'sim_count',
+        'slsh_balance',
+        'slsh_balance_at',
     ];
 
     protected function casts(): array
@@ -51,6 +57,11 @@ class DeviceStatus extends Model
             'battery_pct' => 'integer',
             'charging' => 'boolean',
             'last_balance' => 'decimal:2',
+            'chances_limit' => 'integer',
+            'chances_left' => 'integer',
+            'sim_count' => 'integer',
+            'slsh_balance' => 'decimal:0',
+            'slsh_balance_at' => 'datetime',
             'last_balance_at' => 'datetime',
             'last_transfer_amount' => 'decimal:2',
             'last_transfer_at' => 'datetime',

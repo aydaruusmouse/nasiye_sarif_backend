@@ -51,6 +51,7 @@ Route::middleware('auth')->group(function (): void {
         Route::post('/licenses/{license}/revoke', [CustomerController::class, 'revokeLicense'])->name('licenses.revoke');
         Route::post('/licenses/{license}/activate', [CustomerController::class, 'activateLicense'])->name('licenses.activate');
         Route::post('/licenses/{license}/extend', [CustomerController::class, 'extendLicense'])->name('licenses.extend');
+        Route::post('/licenses/{license}/max-devices', [CustomerController::class, 'setMaxDevices'])->name('licenses.max-devices');
         Route::post('/licenses/{license}/reset-activations', [CustomerController::class, 'resetLicenseActivations'])->name('licenses.reset-activations');
 
         Route::get('/devices', [DeviceController::class, 'index'])->name('devices.index');

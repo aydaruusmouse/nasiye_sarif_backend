@@ -157,6 +157,20 @@ class CustomerController extends Controller
         return back()->with('status', 'License reactivated. The customer can sign in again with the same license key.');
     }
 
+    /** More (or fewer) phones on one license: every helper phone needs its own device slot. */
+    public function setMaxDevices(Request $request, License $license): RedirectResponse
+    {
+        $used = $license->activations()->count();
+        $data = $request->validate([
+            'max_activations' => ['required', 'integer', 'min:'.max(1, $used), 'max:99'],
+        ], [
+            'max_activations.min' => "{$used} phone(s) already use this license — reset devices first to go lower.",
+        ]);
+        $license->update(['max_activations' => (int) $data['max_activations']]);
+
+        return back()->with('status', "Max devices set to {$license->max_activations}.");
+    }
+
     public function resetLicenseActivations(License $license): RedirectResponse
     {
         $deleted = $license->activations()->delete();

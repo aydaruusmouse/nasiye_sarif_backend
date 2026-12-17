@@ -92,6 +92,25 @@
                     <?php endforeach; $__env->popLoop(); $loop = $__env->getLastLoop(); ?>
                 </ul>
             <?php endif; ?>
+            <form action="<?php echo e(route('portal.licenses.max-devices', $license)); ?>" method="post" style="margin-top:0.65rem;display:flex;gap:0.5rem;align-items:flex-end;flex-wrap:wrap;">
+                <?php echo csrf_field(); ?>
+                <div class="field" style="margin:0;max-width:10rem;">
+                    <label for="max_activations_<?php echo e($license->id); ?>">Max devices</label>
+                    <input id="max_activations_<?php echo e($license->id); ?>" type="number" name="max_activations" min="<?php echo e(max(1, $license->activations_count)); ?>" max="99" value="<?php echo e(old('max_activations', $license->max_activations)); ?>" required>
+                </div>
+                <button type="submit" class="btn btn--secondary">Save</button>
+                <span class="hint" style="margin:0;">1 main phone + every helper phone.</span>
+            </form>
+            <?php $__errorArgs = ['max_activations'];
+$__bag = $errors->getBag($__errorArgs[1] ?? 'default');
+if ($__bag->has($__errorArgs[0])) :
+if (isset($message)) { $__messageOriginal = $message; }
+$message = $__bag->first($__errorArgs[0]); ?>
+                <p class="error"><?php echo e($message); ?></p>
+            <?php unset($message);
+if (isset($__messageOriginal)) { $message = $__messageOriginal; }
+endif;
+unset($__errorArgs, $__bag); ?>
             <?php if($license->activations_count >= $license->max_activations): ?>
                 <p class="hint" style="margin:0.65rem 0 0;color:#b45309;">
                     Activation limit reached — customer cannot sign in on another phone until you reset devices or raise max devices.

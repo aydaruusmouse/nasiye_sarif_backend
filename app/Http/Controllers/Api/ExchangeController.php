@@ -5,10 +5,12 @@ namespace App\Http\Controllers\Api;
 use App\Http\Controllers\Api\Concerns\DecodesLicenseBearer;
 use App\Http\Controllers\Controller;
 use App\Models\AppAccount;
+use App\Models\DeviceStatus;
 use App\Models\ExchangeAttempt;
 use App\Models\ExchangeJob;
 use App\Models\License;
 use App\Models\LicenseActivation;
+use App\Services\ExchangeFleet;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -83,42 +85,35 @@ class ExchangeController extends Controller
         return response()->json(['ok' => true, 'jobs' => $jobs]);
     }
 
-    /** Helper phone takes the oldest waiting job of its account (never one it handed over itself). */
-    public function claim(Request $request): JsonResponse
+    /**
+     * Helper phone takes the oldest waiting job of its account (never one it handed over itself)
+     * that it can pay for. With wait=1 the request stays open up to config exchange.claim_wait_seconds until a
+     * job arrives, so a hand-off reaches a helper in about a second.
+     */
+    public function claim(Request $request, ExchangeFleet $fleet): JsonResponse
     {
         $data = $request->validate([
             'device_id' => ['required', 'string', 'max:128'],
+            'chances_left' => ['nullable', 'integer', 'min:0', 'max:999'],
+            'chances_limit' => ['nullable', 'integer', 'min:0', 'max:999'],
+            'sim_count' => ['nullable', 'integer', 'min:1', 'max:4'],
+            // Shillings this helper can pay out (*200#); null = not known yet.
+            'slsh_balance' => ['nullable', 'numeric', 'min:0'],
+            'wait' => ['nullable', 'boolean'],
         ]);
         $auth = $this->authorizeDevice($request, $data['device_id']);
         if ($auth instanceof JsonResponse) {
             return $auth;
         }
-        ExchangeJob::expireStaleClaims($auth);
+        $this->rememberHelper($auth, $data);
+        $chancesLeft = (int) ($data['chances_left'] ?? 1);
+        $balance = isset($data['slsh_balance']) ? (float) $data['slsh_balance'] : null;
+        $wait = ($data['wait'] ?? false) ? max(0, min(25, (int) config('exchange.claim_wait_seconds'))) : 0;
+        $deadline = microtime(true) + $wait;
 
-        // Two helpers can ask at once: the conditional update lets exactly one of them win a job.
-        for ($i = 0; $i < 5; $i++) {
-            $job = ExchangeJob::query()
-                ->where('app_account_id', $auth)
-                ->where('status', 'pending')
-                ->where('main_device_id', '!=', $data['device_id'])
-                ->orderBy('id')
-                ->first();
-            if ($job === null) {
-                break;
-            }
-            $won = ExchangeJob::query()
-                ->whereKey($job->id)
-                ->where('status', 'pending')
-                ->update([
-                    'status' => 'claimed',
-                    'helper_device_id' => $data['device_id'],
-                    'claimed_at' => now(),
-                    'tries' => $job->tries + 1,
-                    'updated_at' => now(),
-                ]);
-            if ($won === 1) {
-                $job->refresh();
-
+        do {
+            $job = $this->claimOne($auth, $data['device_id'], $chancesLeft, $balance, $fleet);
+            if ($job !== null) {
                 return response()->json([
                     'ok' => true,
                     'job' => [
@@ -129,9 +124,70 @@ class ExchangeController extends Controller
                     ],
                 ]);
             }
-        }
+            if (microtime(true) >= $deadline) {
+                break;
+            }
+            sleep(1);
+        } while (true);
 
         return response()->json(['ok' => true, 'job' => null]);
+    }
+
+    private function claimOne(int $auth, string $deviceId, int $chancesLeft, ?float $balance, ExchangeFleet $fleet): ?ExchangeJob
+    {
+        ExchangeJob::expireStaleClaims($auth);
+
+        // Two helpers can ask at once: the conditional update lets exactly one of them win a job.
+        for ($i = 0; $i < 5; $i++) {
+            $job = ExchangeJob::query()
+                ->where('app_account_id', $auth)
+                ->where('status', 'pending')
+                ->where('main_device_id', '!=', $deviceId)
+                ->when($balance !== null, fn ($q) => $q->where('slsh', '<=', $balance))
+                ->orderBy('id')
+                ->first();
+            if ($job === null || $fleet->anotherHelperShouldTake($auth, $deviceId, $chancesLeft, $job)) {
+                return null;
+            }
+            $won = ExchangeJob::query()
+                ->whereKey($job->id)
+                ->where('status', 'pending')
+                ->update([
+                    'status' => 'claimed',
+                    'helper_device_id' => $deviceId,
+                    'claimed_at' => now(),
+                    'tries' => $job->tries + 1,
+                    'updated_at' => now(),
+                ]);
+            if ($won === 1) {
+                return $job->refresh();
+            }
+        }
+
+        return null;
+    }
+
+    /** The helper's own numbers, fresh with every claim (fair sharing reads them). */
+    private function rememberHelper(int $accountId, array $data): void
+    {
+        $fields = [
+            'exchange_role' => 'helper',
+            'monitor_running' => true,
+            'last_seen_at' => now(),
+        ];
+        foreach (['chances_left', 'chances_limit', 'sim_count'] as $k) {
+            if (isset($data[$k])) {
+                $fields[$k] = (int) $data[$k];
+            }
+        }
+        if (array_key_exists('slsh_balance', $data)) {
+            $fields['slsh_balance'] = $data['slsh_balance'];
+            $fields['slsh_balance_at'] = $data['slsh_balance'] === null ? null : now();
+        }
+        DeviceStatus::query()->updateOrCreate(
+            ['app_account_id' => $accountId, 'device_id' => $data['device_id']],
+            $fields,
+        );
     }
 
     /** Helper phone reports the job it claimed: done | failed | unconfirmed | retry. */
@@ -183,7 +239,7 @@ class ExchangeController extends Controller
             'attempts.*.at_ms' => ['required', 'integer', 'min:0'],
             'attempts.*.usd' => ['required', 'numeric', 'min:0'],
             'attempts.*.slsh' => ['required', 'numeric', 'min:0'],
-            'attempts.*.status' => ['required', 'string', 'in:success,failed,unconfirmed,insufficient'],
+            'attempts.*.status' => ['required', 'string', 'in:success,failed,unconfirmed,insufficient,limit'],
             'attempts.*.source' => ['required', 'string', 'in:sms,job'],
             'attempts.*.job_id' => ['nullable', 'integer'],
             'attempts.*.message' => ['nullable', 'string', 'max:255'],

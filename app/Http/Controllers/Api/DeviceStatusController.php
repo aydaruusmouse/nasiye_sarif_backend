@@ -9,6 +9,7 @@ use App\Models\DeviceStatus;
 use App\Models\License;
 use App\Models\LicenseActivation;
 use App\Models\UssdFlow;
+use App\Services\ExchangeFleet;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
@@ -43,6 +44,13 @@ class DeviceStatusController extends Controller
             'today_unconfirmed' => ['nullable', 'integer', 'min:0'],
             'last_error' => ['nullable', 'string', 'max:255'],
             'last_error_at_ms' => ['nullable', 'integer', 'min:0'],
+            // Nasiye Sarif *277* work on this phone (Exchange page, alerts, job sharing).
+            'exchange_role' => ['nullable', 'string', 'in:main,helper'],
+            'chances_limit' => ['nullable', 'integer', 'min:0', 'max:999'],
+            'chances_left' => ['nullable', 'integer', 'min:0', 'max:999'],
+            'sim_count' => ['nullable', 'integer', 'min:1', 'max:4'],
+            'slsh_balance' => ['nullable', 'numeric', 'min:0'],
+            'slsh_balance_at_ms' => ['nullable', 'integer', 'min:0'],
             'events' => ['nullable', 'array', 'max:100'],
             'events.*.id' => ['required', 'string', 'max:64'],
             'events.*.type' => ['required', 'string', 'in:transfer,transfer_confirmed,error,monitor_start,monitor_stop'],
@@ -114,6 +122,12 @@ class DeviceStatusController extends Controller
                 'last_error_at' => $this->fromMs($data['last_error_at_ms'] ?? null),
                 'last_seen_at' => $now,
                 'last_ip' => $request->ip(),
+                'exchange_role' => $data['exchange_role'] ?? null,
+                'chances_limit' => $data['chances_limit'] ?? null,
+                'chances_left' => $data['chances_left'] ?? null,
+                'sim_count' => $data['sim_count'] ?? null,
+                'slsh_balance' => $data['slsh_balance'] ?? null,
+                'slsh_balance_at' => $this->fromMs($data['slsh_balance_at_ms'] ?? null),
             ],
         );
 
@@ -143,6 +157,8 @@ class DeviceStatusController extends Controller
             'account' => [
                 'exchange_number' => $license->appAccount?->exchange_number,
             ],
+            // Helpers online, chances left, waiting jobs and alerts — shown on the main phone.
+            'exchange' => ! empty($data['exchange_role']) ? app(ExchangeFleet::class)->summary($accountId) : null,
             'license' => [
                 'status' => $license->isRevoked() ? 'revoked' : ($license->isExpired() ? 'expired' : 'ok'),
                 'expires_at' => $license->expires_at?->getTimestamp() ?? 0,

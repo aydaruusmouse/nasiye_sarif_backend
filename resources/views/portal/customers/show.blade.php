@@ -83,6 +83,18 @@
                     @endforeach
                 </ul>
             @endif
+            <form action="{{ route('portal.licenses.max-devices', $license) }}" method="post" style="margin-top:0.65rem;display:flex;gap:0.5rem;align-items:flex-end;flex-wrap:wrap;">
+                @csrf
+                <div class="field" style="margin:0;max-width:10rem;">
+                    <label for="max_activations_{{ $license->id }}">Max devices</label>
+                    <input id="max_activations_{{ $license->id }}" type="number" name="max_activations" min="{{ max(1, $license->activations_count) }}" max="99" value="{{ old('max_activations', $license->max_activations) }}" required>
+                </div>
+                <button type="submit" class="btn btn--secondary">Save</button>
+                <span class="hint" style="margin:0;">1 main phone + every helper phone.</span>
+            </form>
+            @error('max_activations')
+                <p class="error">{{ $message }}</p>
+            @enderror
             @if($license->activations_count >= $license->max_activations)
                 <p class="hint" style="margin:0.65rem 0 0;color:#b45309;">
                     Activation limit reached — customer cannot sign in on another phone until you reset devices or raise max devices.

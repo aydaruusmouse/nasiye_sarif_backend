@@ -31,6 +31,7 @@ class UssdFlow extends Model
         'success_words',
         'failure_words',
         'sms_words',
+        'limit_words',
         'is_active',
         'sort_order',
     ];
@@ -106,6 +107,7 @@ class UssdFlow extends Model
             'success_words' => self::wordList($this->success_words),
             'failure_words' => self::wordList($this->failure_words),
             'sms_words' => self::wordList($this->sms_words),
+            'limit_words' => self::wordList($this->limit_words),
         ];
     }
 
