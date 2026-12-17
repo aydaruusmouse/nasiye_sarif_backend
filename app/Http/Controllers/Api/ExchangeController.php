@@ -30,7 +30,9 @@ class ExchangeController extends Controller
             'usd' => ['required', 'numeric', 'gt:0', 'max:100000'],
             'slsh' => ['required', 'integer', 'gt:0'],
             'rate' => ['required', 'integer', 'gt:0'],
-            'exchanger' => ['required', 'string', 'regex:/^\+?\d{3,20}$/'],
+            // Empty when the flow has the exchanger written into its code (*277*355144*{AMOUNT}#):
+            // the helper then dials its own copy of that flow.
+            'exchanger' => ['nullable', 'string', 'regex:/^\+?\d{3,20}$/'],
             'tixraac' => ['nullable', 'string', 'max:64'],
         ]);
         $auth = $this->authorizeDevice($request, $data['device_id']);
@@ -45,7 +47,7 @@ class ExchangeController extends Controller
                 'usd' => $data['usd'],
                 'slsh' => $data['slsh'],
                 'rate' => $data['rate'],
-                'exchanger' => $data['exchanger'],
+                'exchanger' => $data['exchanger'] ?? '',
                 'tixraac' => $data['tixraac'] ?? null,
                 'status' => 'pending',
             ],

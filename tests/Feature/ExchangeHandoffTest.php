@@ -204,4 +204,18 @@ class ExchangeHandoffTest extends TestCase
             ->assertSee('Fadlan isku day mar kale')
             ->assertSee('Mustaqbal');
     }
+
+    public function test_flow_with_built_in_exchanger_hands_off_without_a_number(): void
+    {
+        $main = $this->device('main');
+        $helper = $this->device('helper');
+
+        $this->withToken($main)->postJson('/api/v1/exchange/jobs', [
+            'device_id' => 'main', 'client_id' => 'c-9', 'usd' => '2', 'slsh' => '23000',
+            'rate' => '11500', 'exchanger' => '',
+        ])->assertOk()->assertJsonPath('job.status', 'pending');
+
+        $this->withToken($helper)->postJson('/api/v1/exchange/jobs/claim', ['device_id' => 'helper'])
+            ->assertOk()->assertJsonPath('job.slsh', '23000')->assertJsonPath('job.exchanger', '');
+    }
 }
