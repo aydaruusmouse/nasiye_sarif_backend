@@ -229,6 +229,71 @@ class ExchangeController extends Controller
         return response()->json(['ok' => true, 'job' => $this->jobJson($row)]);
     }
 
+    /**
+     * Helper phone's Requests screen: the account's jobs waiting for any helper (in line order) and
+     * the jobs this phone took in the last [days] days. Read-only: viewing never claims a job and
+     * never marks the phone as asking for work.
+     */
+    public function mine(Request $request): JsonResponse
+    {
+        $data = $request->validate([
+            'device_id' => ['required', 'string', 'max:128'],
+            'days' => ['nullable', 'integer', 'min:1', 'max:31'],
+        ]);
+        $auth = $this->authorizeDevice($request, $data['device_id']);
+        if ($auth instanceof JsonResponse) {
+            return $auth;
+        }
+        ExchangeJob::expireStaleClaims($auth);
+        $ms = fn (?\DateTimeInterface $t) => $t === null ? null : Carbon::instance($t)->getTimestampMs();
+
+        $queue = ExchangeJob::query()
+            ->where('app_account_id', $auth)
+            ->where('status', 'pending')
+            ->where('main_device_id', '!=', $data['device_id'])
+            ->orderBy('id')
+            ->limit(100)
+            ->get()
+            ->values()
+            ->map(fn (ExchangeJob $j, int $i) => [
+                'id' => $j->id,
+                'usd' => $j->usd,
+                'slsh' => $j->slsh,
+                'rate' => $j->rate,
+                'tries' => $j->tries,
+                'position' => $i + 1,
+                'message' => $j->message,
+                'created_at_ms' => $ms($j->created_at),
+            ]);
+
+        $jobs = ExchangeJob::query()
+            ->where('app_account_id', $auth)
+            ->where('helper_device_id', $data['device_id'])
+            ->where('created_at', '>=', now()->subDays((int) ($data['days'] ?? 7)))
+            ->latest('id')
+            ->limit(300)
+            ->get()
+            ->map(fn (ExchangeJob $j) => [
+                'id' => $j->id,
+                'usd' => $j->usd,
+                'slsh' => $j->slsh,
+                'rate' => $j->rate,
+                'status' => $j->status,
+                'tries' => $j->tries,
+                'message' => $j->message,
+                'created_at_ms' => $ms($j->created_at),
+                'claimed_at_ms' => $ms($j->claimed_at),
+                'finished_at_ms' => $ms($j->finished_at),
+            ]);
+
+        return response()->json([
+            'ok' => true,
+            'queue' => $queue,
+            'jobs' => $jobs->values(),
+            'server_ms' => now()->getTimestampMs(),
+        ]);
+    }
+
     /** A phone's finished *277* attempts (portal Exchange page). Re-sent ones are skipped. */
     public function attempts(Request $request): JsonResponse
     {

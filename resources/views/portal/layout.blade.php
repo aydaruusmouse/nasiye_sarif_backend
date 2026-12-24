@@ -774,6 +774,16 @@
         .stat-card--ok::before { background: linear-gradient(90deg, #10b981, #1AC9E6); }
         .stat-card--warn::before { background: linear-gradient(90deg, #f59e0b, #f97316); }
         .stat-card--danger::before { background: linear-gradient(90deg, #ef4444, #f97316); }
+        .stat-card .stat-of { font-size: 1rem; font-weight: 500; color: var(--text-secondary); }
+
+        .ex-filters { display: flex; flex-wrap: wrap; gap: .75rem 1rem; align-items: flex-end; margin: 1rem 0 1.25rem; }
+        .ex-filters > div { display: flex; flex-direction: column; gap: .3rem; min-width: 0; }
+        .ex-filters label { font-size: .75rem; font-weight: 600; color: var(--text-secondary); }
+        .ex-filters select, .ex-filters input { min-width: 0; max-width: 100%; }
+        .ex-filters .ex-filter-actions { flex-direction: row; flex-wrap: wrap; gap: .5rem; }
+        .ex-meter { height: 6px; width: 7rem; max-width: 100%; border-radius: 3px; background: var(--border); margin-top: .3rem; overflow: hidden; }
+        .ex-meter span { display: block; height: 100%; background: #10b981; }
+        .ex-meter span.is-full { background: #ef4444; }
 
         .chart-grid {
             display: grid;
@@ -1107,6 +1117,10 @@
             <a href="{{ route('portal.exchange.index') }}" data-turbo-frame="portal-main" class="{{ $routeName === 'portal.exchange.index' ? 'active' : '' }}">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M7 7h13l-3-3M17 17H4l3 3"/></svg>
                 Exchange
+            </a>
+            <a href="{{ route('portal.exchange.report') }}" data-turbo-frame="portal-main" class="{{ $routeName === 'portal.exchange.report' ? 'active' : '' }}">
+                <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>
+                Exchange reports
             </a>
             <a href="{{ route('portal.app-updates.index') }}" data-turbo-frame="portal-main" class="{{ $routeName === 'portal.app-updates.index' ? 'active' : '' }}">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 3v12M7 10l5 5 5-5"/><path d="M5 21h14"/></svg>

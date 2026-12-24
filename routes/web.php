@@ -9,6 +9,7 @@ use App\Http\Controllers\Portal\AuthController;
 use App\Http\Controllers\Portal\CustomerController;
 use App\Http\Controllers\Portal\DashboardController;
 use App\Http\Controllers\Portal\DeviceController;
+use App\Http\Controllers\Portal\ExchangeController;
 use App\Http\Controllers\Portal\UssdFlowController;
 use App\Http\Controllers\UpdateManifestController;
 use Illuminate\Support\Facades\Route;
@@ -65,7 +66,9 @@ Route::middleware('auth')->group(function (): void {
         Route::post('/ussd-flows/{ussdFlow}/toggle-active', [UssdFlowController::class, 'toggleActive'])->name('ussd-flows.toggle-active');
         Route::delete('/ussd-flows/{ussdFlow}', [UssdFlowController::class, 'destroy'])->name('ussd-flows.destroy');
 
-        Route::get('/exchange', [\App\Http\Controllers\Portal\ExchangeController::class, 'index'])->name('exchange.index');
+        Route::get('/exchange', [ExchangeController::class, 'index'])->name('exchange.index');
+        Route::get('/exchange/report', [ExchangeController::class, 'report'])->name('exchange.report');
+        Route::get('/exchange/report.csv', [ExchangeController::class, 'export'])->name('exchange.export');
 
         Route::get('/app-updates', [AppUpdateController::class, 'index'])->name('app-updates.index');
         Route::post('/app-updates/mode', [AppUpdateController::class, 'setMode'])->name('app-updates.mode');

@@ -19,6 +19,55 @@
         phone on the same account. Waiting for a helper: <strong>{{ $openJobs }}</strong>.</p>
 </div>
 
+<form method="GET" action="{{ route('portal.exchange.index') }}" class="card ex-filters">
+    <div>
+        <label for="ex-customer">Customer</label>
+        <select id="ex-customer" name="customer" onchange="this.form.requestSubmit()">
+            <option value="">All customers</option>
+            @foreach($accounts as $acc)
+                <option value="{{ $acc->id }}" @selected($accountId === $acc->id)>{{ $acc->username ?: $acc->phone }}</option>
+            @endforeach
+        </select>
+    </div>
+    <div class="ex-filter-actions">
+        <button type="submit" class="btn btn--secondary">Show</button>
+        <a href="{{ route('portal.exchange.report', array_filter(['customer' => $accountId])) }}" class="btn btn--secondary">Reports &amp; export</a>
+    </div>
+</form>
+
+<div class="stat-grid">
+    <div class="stat-card stat-card--ok">
+        <div class="stat-value">${{ number_format($tiles['usd'], 2) }}</div>
+        <div class="stat-label">Dollars in main wallets</div>
+        <div class="stat-delta">{{ $tiles['usd_at'] ? 'oldest check '.\Illuminate\Support\Carbon::parse($tiles['usd_at'])->diffForHumans() : 'no balance reported yet' }}</div>
+    </div>
+    <div class="stat-card {{ $tiles['chances_left'] === 0 && $tiles['chances_limit'] > 0 ? 'stat-card--danger' : '' }}">
+        <div class="stat-value">{{ $tiles['chances_left'] }}<span class="stat-of"> / {{ $tiles['chances_limit'] }}</span></div>
+        <div class="stat-label">*277* chances left today</div>
+        <div class="stat-delta">main phones and working helpers</div>
+    </div>
+    <div class="stat-card {{ $tiles['waiting'] > 0 ? 'stat-card--warn' : '' }}">
+        <div class="stat-value">{{ $tiles['waiting'] }}</div>
+        <div class="stat-label">Waiting for a helper</div>
+        <div class="stat-delta">{{ $tiles['dialing'] }} being dialed now</div>
+    </div>
+    <div class="stat-card">
+        <div class="stat-value">{{ $tiles['helpers_working'] }}<span class="stat-of"> / {{ $tiles['helpers'] }}</span></div>
+        <div class="stat-label">Helpers working</div>
+        <div class="stat-delta">{{ number_format($tiles['slsh']) }} SLSH to pay out (*200#)</div>
+    </div>
+    <div class="stat-card stat-card--ok">
+        <div class="stat-value">${{ number_format($tiles['today']['usd'], 2) }}</div>
+        <div class="stat-label">Exchanged today</div>
+        <div class="stat-delta">{{ $tiles['today']['success'] }} done · {{ number_format($tiles['today']['slsh']) }} SLSH</div>
+    </div>
+    <div class="stat-card {{ $tiles['today']['failed'] + $tiles['today']['unconfirmed'] > 0 ? 'stat-card--danger' : '' }}">
+        <div class="stat-value">{{ $tiles['today']['failed'] + $tiles['today']['unconfirmed'] }}</div>
+        <div class="stat-label">Problems today</div>
+        <div class="stat-delta">{{ $tiles['today']['failed'] }} failed · {{ $tiles['today']['unconfirmed'] }} unconfirmed</div>
+    </div>
+</div>
+
 @if($alerts)
     <div class="card" style="border-left:4px solid #b45309;margin-top:1rem;">
         <strong>Needs attention</strong>
@@ -54,6 +103,9 @@
                         <td>
                             @if($p->chances_limit !== null)
                                 <strong>{{ $p->chances_left }}</strong> of {{ $p->chances_limit }}
+                                @php $used = $p->chances_limit > 0 ? 100 - min(100, round(((int) $p->chances_left) * 100 / $p->chances_limit)) : 100; @endphp
+                                <div class="ex-meter" title="{{ $used }}% used"><span style="width:{{ $used }}%" class="{{ (int) $p->chances_left === 0 ? 'is-full' : '' }}"></span></div>
+                                @if((int) $p->chances_left === 0)<div class="cell-sub">Limit reached</div>@endif
                             @else — @endif
                         </td>
                         <td>
@@ -76,7 +128,7 @@
     </div>
 </div>
 
-<h2 style="margin:1.5rem 0 .5rem;">Daily report (14 days)</h2>
+<h2 style="margin:1.5rem 0 .5rem;">Daily report (14 days) <a href="{{ route('portal.exchange.report', array_filter(['customer' => $accountId])) }}" class="cell-sub" style="font-weight:500;">More reports →</a></h2>
 <div class="card card--flush">
     <div class="table-wrap">
         <table class="data-table">
@@ -84,7 +136,7 @@
             <tbody>
                 @forelse($daily as $d)
                     <tr>
-                        <td>{{ \Illuminate\Support\Carbon::parse($d['day'])->format('D d M') }}</td>
+                        <td>{{ $d['label'] }}</td>
                         <td>{{ $d['account']?->username ?? $d['account']?->phone ?? '—' }}</td>
                         <td>{{ $d['attempts'] }}</td>
                         <td>{{ $d['success'] }} <span class="cell-sub">{{ $d['attempts'] ? round($d['success'] * 100 / $d['attempts']) : 0 }}%</span></td>

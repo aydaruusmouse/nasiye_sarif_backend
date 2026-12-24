@@ -242,4 +242,37 @@ class ExchangeHandoffTest extends TestCase
             'device_id' => 'main', 'monitor_running' => true,
         ])->assertOk()->assertJsonPath('account.exchange_number', '355144');
     }
+
+    public function test_helper_lists_waiting_and_own_jobs_without_claiming(): void
+    {
+        $main = $this->device('main');
+        $helper = $this->device('helper');
+        $other = $this->device('other');
+
+        $first = $this->handOff($main, 'c-1');
+        $second = $this->handOff($main, 'c-2');
+        $third = $this->handOff($main, 'c-3');
+
+        // Helper takes the first; another helper takes the second and finishes it.
+        $this->withToken($helper)->postJson('/api/v1/exchange/jobs/claim', ['device_id' => 'helper'])->assertOk();
+        $this->withToken($other)->postJson('/api/v1/exchange/jobs/claim', ['device_id' => 'other'])->assertOk();
+        $this->withToken($other)->postJson("/api/v1/exchange/jobs/{$second['id']}/result", ['device_id' => 'other', 'status' => 'done'])->assertOk();
+
+        $res = $this->withToken($helper)->postJson('/api/v1/exchange/jobs/mine', ['device_id' => 'helper'])->assertOk();
+        $this->assertSame([$third['id']], array_column($res->json('queue'), 'id'));
+        $this->assertSame(1, $res->json('queue.0.position'));
+        $this->assertSame([$first['id']], array_column($res->json('jobs'), 'id'));
+        $this->assertSame('claimed', $res->json('jobs.0.status'));
+        $this->assertNotNull($res->json('jobs.0.claimed_at_ms'));
+
+        // Looking never claims: the third job is still waiting.
+        $this->assertSame('pending', ExchangeJob::query()->find($third['id'])->status);
+
+        // The main phone never sees its own hand-offs as waiting work.
+        $this->withToken($main)->postJson('/api/v1/exchange/jobs/mine', ['device_id' => 'main'])
+            ->assertOk()->assertJson(['queue' => [], 'jobs' => []]);
+
+        // Another device's token can't read this list.
+        $this->withToken($other)->postJson('/api/v1/exchange/jobs/mine', ['device_id' => 'helper'])->assertForbidden();
+    }
 }
