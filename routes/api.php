@@ -25,6 +25,7 @@ Route::prefix('v1')->group(function (): void {
         Route::post('/jobs/claim', [ExchangeController::class, 'claim']);
         Route::post('/jobs/mine', [ExchangeController::class, 'mine']);
         Route::post('/jobs/{job}/result', [ExchangeController::class, 'result'])->whereNumber('job');
+        Route::post('/jobs/{job}/take-back', [ExchangeController::class, 'takeBack'])->whereNumber('job');
         Route::post('/attempts', [ExchangeController::class, 'attempts']);
     });
 });

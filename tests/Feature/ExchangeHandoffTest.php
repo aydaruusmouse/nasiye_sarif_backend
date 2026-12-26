@@ -96,6 +96,29 @@ class ExchangeHandoffTest extends TestCase
         $this->assertStringStartsWith('Helper •••', $status['helper']);
     }
 
+    public function test_main_takes_back_an_unclaimed_job_but_never_a_claimed_one(): void
+    {
+        $main = $this->device('main');
+        $helper = $this->device('helper');
+
+        $first = $this->handOff($main, 'c-1');
+        $this->withToken($main)->postJson("/api/v1/exchange/jobs/{$first['id']}/take-back", ['device_id' => 'main'])
+            ->assertOk()->assertJsonPath('job.status', 'failed');
+        // Gone from the line: no helper gets it.
+        $this->withToken($helper)->postJson('/api/v1/exchange/jobs/claim', ['device_id' => 'helper'])
+            ->assertOk()->assertJson(['job' => null]);
+
+        $second = $this->handOff($main, 'c-2');
+        // Only the phone that handed it over.
+        $this->withToken($helper)->postJson("/api/v1/exchange/jobs/{$second['id']}/take-back", ['device_id' => 'helper'])
+            ->assertNotFound();
+        $this->withToken($helper)->postJson('/api/v1/exchange/jobs/claim', ['device_id' => 'helper'])
+            ->assertOk()->assertJsonPath('job.id', $second['id']);
+        // Claimed: it stays with the helper.
+        $this->withToken($main)->postJson("/api/v1/exchange/jobs/{$second['id']}/take-back", ['device_id' => 'main'])
+            ->assertStatus(409)->assertJsonPath('job.status', 'claimed');
+    }
+
     public function test_retry_goes_back_to_pending_until_the_try_limit(): void
     {
         $main = $this->device('main');

@@ -230,6 +230,46 @@ class ExchangeController extends Controller
     }
 
     /**
+     * Main phone takes back a hand-off no helper has claimed yet: one of its SIMs can dial *277*
+     * again, so it exchanges the dollars itself. Only the phone that handed it over, and only
+     * while still pending: a claimed job stays with its helper (409). Atomic, so a helper's
+     * claim and a take-back can never both win.
+     */
+    public function takeBack(Request $request, int $job): JsonResponse
+    {
+        $data = $request->validate([
+            'device_id' => ['required', 'string', 'max:128'],
+        ]);
+        $auth = $this->authorizeDevice($request, $data['device_id']);
+        if ($auth instanceof JsonResponse) {
+            return $auth;
+        }
+
+        $taken = ExchangeJob::query()
+            ->where('app_account_id', $auth)
+            ->whereKey($job)
+            ->where('main_device_id', $data['device_id'])
+            ->where('status', 'pending')
+            ->update([
+                'status' => 'failed',
+                'message' => 'Taken back by the main phone',
+                'finished_at' => now(),
+                'updated_at' => now(),
+            ]);
+
+        /** @var ExchangeJob|null $row */
+        $row = ExchangeJob::query()->where('app_account_id', $auth)->find($job);
+        if ($row === null || $row->main_device_id !== $data['device_id']) {
+            return response()->json(['message' => 'Job not found for this device'], 404);
+        }
+        if ($taken === 0) {
+            return response()->json(['message' => 'Job is no longer waiting', 'job' => $this->jobJson($row)], 409);
+        }
+
+        return response()->json(['ok' => true, 'job' => $this->jobJson($row)]);
+    }
+
+    /**
      * Helper phone's Requests screen: the account's jobs waiting for any helper (in line order) and
      * the jobs this phone took in the last [days] days. Read-only: viewing never claims a job and
      * never marks the phone as asking for work.
